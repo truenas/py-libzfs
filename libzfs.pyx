@@ -3458,8 +3458,14 @@ cdef class ZFSPool(object):
         elif days is not None and days < 1:
             raise ZFSException(py_errno.EINVAL, 'Invalid number of days they must be greater than 1')
 
-        arg = zfs.ZPOOL_DDT_PRUNE_PERCENTAGE if percentage else zfs.ZPOOL_DDT_PRUNE_AGE
-        value = percentage or days
+        if percentage:
+            arg = zfs.ZPOOL_DDT_PRUNE_PERCENTAGE
+            value = percentage
+        else:
+            if days > 0xFFFFFFFFFFFFFFFF // 86400:
+                raise ZFSException(py_errno.EINVAL, 'Number of days is too large')
+            arg = zfs.ZPOOL_DDT_PRUNE_AGE
+            value = days * 86400
 
         with nogil:
             ret = libzfs.zpool_ddt_prune(self.handle, arg, value)
